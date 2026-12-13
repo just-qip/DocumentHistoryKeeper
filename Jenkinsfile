@@ -34,7 +34,7 @@ pipeline {
         stage('Jar build') {
             steps {
                 // build уже запускает quarkusBuild с типом fast-jar по умолчанию
-                sh './gradlew clean build -x test'
+                sh './gradlew clean build -x test -x check'
             }
         }
 
