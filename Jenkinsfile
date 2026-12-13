@@ -19,7 +19,7 @@ pipeline {
         IMAGE_TAG      = "${BUILD_NUMBER}"
         CONTAINER_PORT = '8080'              // порт внутри контейнера (Quarkus)
         HOST_PORT      = '8082'              // публикуется на 127.0.0.1
-        DOCKER_NETWORK = 'administrators'    // ⚠ заменить на сеть, где живёт postgres
+        DOCKER_NETWORK = 'wowdb'    // ⚠ заменить на сеть, где живёт postgres
     }
 
     stages {
