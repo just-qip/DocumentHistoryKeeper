@@ -19,4 +19,8 @@ public record TimelinePageDto(
         UUID documentId,
         List<EventDto> entries,
         Instant nextCursor) {
+
+    public TimelinePageDto {
+        entries = entries == null ? List.of() : List.copyOf(entries);
+    }
 }

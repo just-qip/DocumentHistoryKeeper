@@ -1,6 +1,7 @@
 package org.acme.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import tools.jackson.databind.ObjectMapper;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -34,6 +35,11 @@ public class TimelineService {
      * @param limit      желаемый размер страницы (будет ограничен)
      * @return страница хронологии
      */
+    @SuppressFBWarnings(
+            value = "DLS_DEAD_LOCAL_STORE",
+            justification = "capped используется в query.page(...) и в сравнении events.size(); "
+                    + "ложное срабатывание из-за bytecode-enhancement Panache"
+    )
     public TimelinePageDto timeline(UUID documentId, Instant before, int limit) {
         int capped = Math.min(Math.max(limit, 1), MAX_LIMIT);
 

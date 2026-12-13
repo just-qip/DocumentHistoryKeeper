@@ -1,8 +1,7 @@
 package org.acme.mapper;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.acme.dto.AccountDto;
 import org.acme.dto.AccessCandidateDto;
 import org.acme.dto.DocumentDto;
@@ -17,6 +16,7 @@ import org.acme.entity.DocumentVersion;
 import org.acme.entity.Project;
 import org.acme.entity.ProjectAccess;
 import org.acme.util.HashUtil;
+import tools.jackson.core.JacksonException;
 
 import java.util.List;
 
@@ -221,7 +221,7 @@ public final class DtoMapper {
         }
         try {
             return objectMapper.readTree(raw);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Corrupted event payload in database: " + raw, e);
         }
     }

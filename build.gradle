@@ -22,12 +22,21 @@ dependencies {
     implementation 'io.quarkus:quarkus-smallrye-openapi'
     implementation 'io.quarkus:quarkus-cache'
 
-    testImplementation 'io.quarkus:quarkus-junit5'
+    testImplementation 'io.quarkus:quarkus-junit'
     testImplementation 'io.rest-assured:rest-assured'
 
     // Lombok
     compileOnly 'org.projectlombok:lombok:1.18.48'
     annotationProcessor 'org.projectlombok:lombok:1.18.48'
+
+    compileOnly 'com.github.spotbugs:spotbugs-annotations:4.8.5'
+
+    // Тесты — каждый модуль объявляет свои
+    testImplementation 'io.quarkus:quarkus-junit'
+    testImplementation 'io.rest-assured:rest-assured'
+    testImplementation 'org.testcontainers:testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
 }
 
 group = project.group
@@ -43,7 +52,7 @@ test {
     jvmArgs "--add-opens", "java.base/java.lang=ALL-UNNAMED"
 
     useJUnitPlatform()
-    exclude '**/*IT*' // пропустить все интеграционные тесты
+    exclude '**/*It*' // пропустить все интеграционные тесты
 }
 compileJava {
     options.encoding = 'UTF-8'
@@ -52,4 +61,17 @@ compileJava {
 
 compileTestJava {
     options.encoding = 'UTF-8'
+}
+
+spotbugs {
+    excludeFilter = file("spotbugs-exclude.xml")
+    effort = 'max'
+    reportLevel = 'medium'
+}
+
+checkstyle {
+    configFile = file("checkstyle.xml")
+    toolVersion = '10.12.4'
+    ignoreFailures = false
+    maxWarnings = 1000
 }

@@ -1,5 +1,6 @@
 package org.acme.resource;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.Consumes;
@@ -103,6 +104,11 @@ public class ProjectResource {
     @GET
     @Path("/{projectId}")
     @Transactional
+    @SuppressFBWarnings(
+            value = "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE",
+            justification = "roleIn не может вернуть null после успешного require(VIEWER); "
+                    + "оставляем nullcheck для defensive-поведения на случай будущих изменений AccessService"
+    )
     public ProjectDto get(@PathParam("projectId") UUID id) {
         Account actor = current.get();
         access.require(id, actor, ProjectRole.VIEWER);

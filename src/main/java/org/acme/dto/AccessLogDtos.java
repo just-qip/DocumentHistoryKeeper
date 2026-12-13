@@ -64,6 +64,10 @@ public final class AccessLogDtos {
             int size,
             long totalElements,
             int totalPages) {
+
+        public AccessLogPageDto {
+            entries = entries == null ? List.of() : List.copyOf(entries);
+        }
     }
 
     /**
@@ -119,5 +123,10 @@ public final class AccessLogDtos {
             long uniqueViewers,
             List<PerVersionStatDto> perVersion,
             List<PerUserStatDto> perUser) {
+
+        public AccessLogStatsDto {
+            perVersion = perVersion == null ? List.of() : List.copyOf(perVersion);
+            perUser = perUser == null ? List.of() : List.copyOf(perUser);
+        }
     }
 }

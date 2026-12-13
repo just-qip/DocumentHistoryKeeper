@@ -19,6 +19,15 @@ public class AvatarCacheService {
 
     /** Готовый к отдаче аватар. */
     public record Avatar(byte[] bytes, String mime) {
+
+        public Avatar {
+            bytes = bytes == null ? new byte[0] : bytes.clone();
+        }
+
+        @Override
+        public byte[] bytes() {
+            return bytes.clone();
+        }
     }
 
     /**

@@ -27,6 +27,15 @@ public class SrpChallengeStore {
      */
     public record Challenge(UUID accountId, BigInteger b, BigInteger B,
                             byte[] salt, BigInteger verifier, Instant expiresAt) {
+
+        public Challenge {
+            salt = salt == null ? new byte[0] : salt.clone();
+        }
+
+        @Override
+        public byte[] salt() {
+            return salt.clone();
+        }
     }
 
     private final ConcurrentHashMap<UUID, Challenge> store = new ConcurrentHashMap<>();

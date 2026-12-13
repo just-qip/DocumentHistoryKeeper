@@ -38,16 +38,23 @@ pipeline {
             }
         }
 
-//         stage('Unit tests') {
-//             steps {
-//                 sh './gradlew test'
-//             }
-//             post {
-//                 always {
-//                     junit allowEmptyResults: true, testResults: 'build/test-results/test/*.xml'
-//                 }
-//             }
-//         }
+        stage('spotbugs & checkstyle') {
+            steps {
+                // build уже запускает quarkusBuild с типом fast-jar по умолчанию
+                sh './gradlew spotbugsMain checkstyleMain'
+            }
+        }
+
+        stage('Unit tests') {
+            steps {
+                sh './gradlew test'
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'build/test-results/test/*.xml'
+                }
+            }
+        }
 
         stage('Docker build') {
             steps {

@@ -1,8 +1,7 @@
 package org.acme.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.LockModeType;
@@ -13,6 +12,7 @@ import org.acme.entity.Document;
 import org.acme.entity.DocumentEvent;
 import org.acme.enums.EventType;
 import org.acme.util.HashUtil;
+import tools.jackson.core.JacksonException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -90,13 +90,9 @@ public class EventService {
      * @throws IllegalStateException если сериализация не удалась
      */
     private String serializePayload(Map<String, Object> payload) {
-        try {
-            return objectMapper.writer()
-                    .with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
-                    .writeValueAsString(payload == null ? Map.of() : payload);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Cannot serialize payload", e);
-        }
+        return objectMapper.writer()
+                .with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .writeValueAsString(payload == null ? Map.of() : payload);
     }
 
     /**

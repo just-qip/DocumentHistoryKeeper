@@ -1,5 +1,6 @@
 package org.acme.service;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -87,6 +88,11 @@ public class AuditService {
      * @param size           размер страницы
      * @return страница с общим количеством
      */
+    @SuppressFBWarnings(
+            value = "DLS_DEAD_LOCAL_STORE",
+            justification = "safePage/safeSize используются в .page(...) и конструкторе DTO; "
+                    + "ложное срабатывание из-за bytecode-enhancement Panache"
+    )
     @Transactional
     public AccessLogDtos.AccessLogPageDto list(UUID documentId,
                                                AccessAction action,
