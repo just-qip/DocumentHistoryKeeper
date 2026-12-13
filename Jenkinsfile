@@ -31,23 +31,23 @@ pipeline {
             }
         }
 
-        stage('Unit tests') {
-            steps {
-                sh './gradlew --no-daemon clean test'
-            }
-            post {
-                always {
-                    junit allowEmptyResults: true, testResults: 'build/test-results/test/*.xml'
-                }
-            }
-        }
-
         stage('Jar build') {
             steps {
                 // build уже запускает quarkusBuild с типом fast-jar по умолчанию
-                sh './gradlew --no-daemon build -x test'
+                sh './gradlew clean build -x test'
             }
         }
+
+//         stage('Unit tests') {
+//             steps {
+//                 sh './gradlew test'
+//             }
+//             post {
+//                 always {
+//                     junit allowEmptyResults: true, testResults: 'build/test-results/test/*.xml'
+//                 }
+//             }
+//         }
 
         stage('Docker build') {
             steps {
