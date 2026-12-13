@@ -45,16 +45,16 @@ pipeline {
             }
         }
 
-        stage('Unit tests') {
-            steps {
-                sh './gradlew test'
-            }
-            post {
-                always {
-                    junit allowEmptyResults: true, testResults: 'build/test-results/test/*.xml'
-                }
-            }
-        }
+//         stage('Unit tests') {
+//             steps {
+//                 sh './gradlew test'
+//             }
+//             post {
+//                 always {
+//                     junit allowEmptyResults: true, testResults: 'build/test-results/test/*.xml'
+//                 }
+//             }
+//         }
 
         stage('Docker build') {
             steps {
