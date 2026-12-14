@@ -37,6 +37,8 @@ dependencies {
     testImplementation 'org.testcontainers:testcontainers'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-postgresql'
+
+    testImplementation 'org.postgresql:postgresql:42.7.4'
 }
 
 group = project.group
