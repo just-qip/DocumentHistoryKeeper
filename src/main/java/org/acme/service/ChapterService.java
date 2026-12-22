@@ -1,5 +1,6 @@
 package org.acme.service;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -133,11 +134,21 @@ public class ChapterService {
     /**
      * Явное создание версии-снимка главы.
      *
+     * <p>SpotBugs {@code UC_USELESS_OBJECT} подавляем: {@code v} создаётся,
+     * заполняется и персистится, а затем читается в DTO-конвертере и для payload.
+     * SpotBugs не понимает семантику Panache {@code persist()} и видит «бесполезный»
+     * объект, тогда как на деле он записывается в БД и его поля читаются.</p>
+     *
      * @param documentId идентификатор документа
      * @param chapterId  идентификатор главы
      * @param actor      автор снимка
      * @return DTO созданной версии
      */
+    @SuppressFBWarnings(
+            value = "UC_USELESS_OBJECT",
+            justification = "SpotBugs does not understand Panache persist() side effects; "
+                    + "entity is written to DB and fields are read back for DTO and event payload"
+    )
     @Transactional
     public ChapterVersionDto createVersion(UUID documentId, UUID chapterId, Account actor) {
         guard.require(actor, documentId, ProjectRole.EDITOR);
