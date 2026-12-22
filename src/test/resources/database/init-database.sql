@@ -1,3 +1,9 @@
+-- =========================================================
+-- Итоговый DDL: docs schema
+-- Включает: исходную схему + миграцию V3 (DEFERRABLE constraint,
+-- chapters.created_at, расширение ck_events_type, один cover на документ).
+-- =========================================================
+
 CREATE SCHEMA IF NOT EXISTS docs;
 
 -- =========================================================
@@ -156,7 +162,7 @@ CREATE INDEX idx_versions_document ON docs.document_versions (document_id, versi
 CREATE INDEX idx_versions_author   ON docs.document_versions (author_id);
 CREATE INDEX idx_versions_hash     ON docs.document_versions (content_hash);
 
--- Хранить байты в TOAST без попыток сжатия: JPEG/PDF/PNG/ZIP не сжимаются.
+-- Бинарники не сжимаются: JPEG/PDF/PNG/ZIP.
 ALTER TABLE docs.document_versions ALTER COLUMN content SET STORAGE EXTERNAL;
 
 -- =========================================================
@@ -183,7 +189,10 @@ CREATE TABLE docs.document_events (
                                           FOREIGN KEY (actor_id) REFERENCES docs.accounts (id),
                                       CONSTRAINT ck_events_type CHECK (event_type IN (
                                                                                       'CREATED', 'UPLOADED', 'METADATA_CHANGED', 'STATUS_CHANGED',
-                                                                                      'DELETED', 'RESTORED', 'COMMENTED', 'ROLLED_BACK'
+                                                                                      'DELETED', 'RESTORED', 'COMMENTED', 'ROLLED_BACK',
+                                                                                      'CHAPTER_CREATED', 'CHAPTER_SAVED', 'CHAPTER_DELETED',
+                                                                                      'CHAPTER_VERSION_CREATED', 'CHAPTER_ROLLED_BACK',
+                                                                                      'EXPORT_REQUESTED', 'EXPORT_COMPLETED', 'EXPORT_FAILED'
                                           )),
                                       CONSTRAINT ck_events_hash_len
                                           CHECK (octet_length(event_hash) = 32),
@@ -217,8 +226,8 @@ CREATE TABLE docs.document_access_log (
                                           CONSTRAINT fk_log_account
                                               FOREIGN KEY (account_id) REFERENCES docs.accounts (id) ON DELETE CASCADE,
                                           CONSTRAINT ck_log_action CHECK (action IN ('VIEW', 'PREVIEW', 'DOWNLOAD')),
-    CONSTRAINT ck_log_device_type
-        CHECK (device_type IS NULL OR device_type IN ('desktop', 'mobile', 'tablet', 'bot', 'unknown'))
+                                          CONSTRAINT ck_log_device_type
+                                              CHECK (device_type IS NULL OR device_type IN ('desktop', 'mobile', 'tablet', 'bot', 'unknown'))
 );
 CREATE INDEX idx_log_document_time
     ON docs.document_access_log (document_id, occurred_at DESC, id DESC);
@@ -232,7 +241,6 @@ CREATE INDEX idx_log_action
 
 -- =========================================================
 -- Бэкфилл: создатели существующих проектов становятся OWNER
--- (на пустой БД — no-op, безопасно оставить всегда)
 -- =========================================================
 INSERT INTO docs.project_access (id, project_id, account_id, role, granted_at, granted_by)
 SELECT gen_random_uuid(), p.id, p.created_by, 'OWNER', p.created_at, p.created_by
@@ -242,6 +250,107 @@ WHERE p.created_by IS NOT NULL
     SELECT 1 FROM docs.project_access pa
     WHERE pa.project_id = p.id AND pa.account_id = p.created_by
 );
+
+-- =========================================================
+-- Chapters (draft-контент глав)
+-- =========================================================
+CREATE TABLE docs.chapters (
+                               id            UUID         PRIMARY KEY,
+                               document_id   UUID         NOT NULL,
+                               order_index   INTEGER      NOT NULL,
+                               title         VARCHAR(500),
+                               content       JSONB        NOT NULL,
+                               content_hash  BYTEA        NOT NULL,
+                               created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+                               updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+                               updated_by    UUID,
+                               CONSTRAINT uq_chapters_order UNIQUE (document_id, order_index)
+                                   DEFERRABLE INITIALLY DEFERRED,
+                               CONSTRAINT fk_chapters_document
+                                   FOREIGN KEY (document_id) REFERENCES docs.documents (id) ON DELETE CASCADE,
+                               CONSTRAINT fk_chapters_updated_by
+                                   FOREIGN KEY (updated_by) REFERENCES docs.accounts (id),
+                               CONSTRAINT ck_chapters_hash_len CHECK (octet_length(content_hash) = 32)
+);
+CREATE INDEX idx_chapters_document ON docs.chapters (document_id, order_index);
+
+-- =========================================================
+-- Chapter versions (immutable-снимки глав)
+-- =========================================================
+CREATE TABLE docs.chapter_versions (
+                                       id            UUID         PRIMARY KEY,
+                                       chapter_id    UUID         NOT NULL,
+                                       version       INTEGER      NOT NULL,
+                                       content       JSONB        NOT NULL,
+                                       content_hash  BYTEA        NOT NULL,
+                                       author_id     UUID,
+                                       comment       TEXT,
+                                       created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+                                       CONSTRAINT uq_chapter_versions UNIQUE (chapter_id, version),
+                                       CONSTRAINT fk_chapter_versions_chapter
+                                           FOREIGN KEY (chapter_id) REFERENCES docs.chapters (id) ON DELETE CASCADE,
+                                       CONSTRAINT fk_chapter_versions_author
+                                           FOREIGN KEY (author_id) REFERENCES docs.accounts (id),
+                                       CONSTRAINT ck_chapter_versions_hash_len CHECK (octet_length(content_hash) = 32)
+);
+CREATE INDEX idx_chapter_versions_chapter ON docs.chapter_versions (chapter_id, version DESC);
+CREATE INDEX idx_chapter_versions_hash    ON docs.chapter_versions (content_hash);
+
+-- =========================================================
+-- Export jobs (задания на типографский экспорт)
+-- =========================================================
+CREATE TABLE docs.export_jobs (
+                                  id                UUID         PRIMARY KEY,
+                                  document_id       UUID         NOT NULL,
+                                  profile           VARCHAR(64)  NOT NULL,
+                                  status            VARCHAR(16)  NOT NULL DEFAULT 'PENDING',
+                                  result_pdf        BYTEA,
+                                  preflight_report  JSONB,
+                                  template_version  VARCHAR(64),
+                                  content_snapshot  JSONB,
+                                  error_message     TEXT,
+                                  created_at        TIMESTAMPTZ  NOT NULL DEFAULT now(),
+                                  started_at        TIMESTAMPTZ,
+                                  finished_at       TIMESTAMPTZ,
+                                  created_by        UUID         NOT NULL,
+                                  CONSTRAINT fk_export_jobs_document
+                                      FOREIGN KEY (document_id) REFERENCES docs.documents (id) ON DELETE CASCADE,
+                                  CONSTRAINT fk_export_jobs_created_by
+                                      FOREIGN KEY (created_by) REFERENCES docs.accounts (id),
+                                  CONSTRAINT ck_export_jobs_status
+                                      CHECK (status IN ('PENDING', 'RUNNING', 'DONE', 'FAILED', 'CANCELLED'))
+);
+CREATE INDEX idx_export_jobs_document ON docs.export_jobs (document_id, created_at DESC);
+CREATE INDEX idx_export_jobs_status   ON docs.export_jobs (status, created_at);
+ALTER TABLE docs.export_jobs ALTER COLUMN result_pdf SET STORAGE EXTERNAL;
+
+-- =========================================================
+-- Assets (обложка, иллюстрации)
+-- =========================================================
+CREATE TABLE docs.assets (
+                             id           UUID         PRIMARY KEY,
+                             document_id  UUID         NOT NULL,
+                             kind         VARCHAR(32)  NOT NULL,
+                             mime         VARCHAR(64)  NOT NULL,
+                             bytes        BYTEA        NOT NULL,
+                             sha256       BYTEA        NOT NULL,
+                             width        INTEGER,
+                             height       INTEGER,
+                             dpi_x        INTEGER,
+                             dpi_y        INTEGER,
+                             created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+                             CONSTRAINT fk_assets_document
+                                 FOREIGN KEY (document_id) REFERENCES docs.documents (id) ON DELETE CASCADE,
+                             CONSTRAINT ck_assets_kind CHECK (kind IN ('cover', 'illustration')),
+                             CONSTRAINT ck_assets_hash_len CHECK (octet_length(sha256) = 32)
+);
+CREATE INDEX idx_assets_document ON docs.assets (document_id, kind);
+ALTER TABLE docs.assets ALTER COLUMN bytes SET STORAGE EXTERNAL;
+
+-- Один cover на документ.
+CREATE UNIQUE INDEX uq_assets_one_cover
+    ON docs.assets (document_id)
+    WHERE kind = 'cover';
 
 -- =========================================================
 -- (Опционально) Назначить первого администратора

@@ -1,17 +1,13 @@
 package org.acme.security;
 
 import jakarta.enterprise.context.RequestScoped;
+import jakarta.ws.rs.NotAuthorizedException;
 import org.acme.entity.Account;
 
 import java.util.UUID;
 
 /**
  * Аккаунт, аутентифицированный в текущем HTTP-запросе.
- *
- * <p>Хранит только идентификатор и всегда возвращает managed-сущность
- * через {@link Account#findById}. Это важно, потому что сущность,
- * полученная в {@code SessionAuthFilter} (в отдельной транзакции), уже
- * detached к моменту вызова ресурса — мутации на ней не сохраняются.</p>
  */
 @RequestScoped
 public class CurrentAccount {
@@ -38,5 +34,21 @@ public class CurrentAccount {
      */
     public UUID id() {
         return id;
+    }
+
+    /**
+     * Возвращает managed-сущность текущего аккаунта или бросает 401.
+     * Защита в глубину: фильтр уже отклонил бы запрос без сессии,
+     * но проверка защищает от вызова ресурса в обход фильтра (тесты, баги в @Priority).
+     *
+     * @return текущий аккаунт
+     * @throws NotAuthorizedException если сессия отсутствует или аккаунт удалён
+     */
+    public Account require() {
+        Account actor = get();
+        if (actor == null || !actor.isActive()) {
+            throw new NotAuthorizedException("missing or inactive session");
+        }
+        return actor;
     }
 }

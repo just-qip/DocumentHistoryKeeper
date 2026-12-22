@@ -22,6 +22,9 @@ dependencies {
     implementation 'io.quarkus:quarkus-smallrye-openapi'
     implementation 'io.quarkus:quarkus-cache'
 
+    // pdf box
+    implementation("org.apache.pdfbox:pdfbox:3.0.8")
+
     testImplementation 'io.quarkus:quarkus-junit'
     testImplementation 'io.rest-assured:rest-assured'
 

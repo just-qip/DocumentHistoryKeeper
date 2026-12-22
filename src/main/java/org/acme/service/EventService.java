@@ -12,7 +12,6 @@ import org.acme.entity.Document;
 import org.acme.entity.DocumentEvent;
 import org.acme.enums.EventType;
 import org.acme.util.HashUtil;
-import tools.jackson.core.JacksonException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
